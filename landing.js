@@ -72,7 +72,7 @@ function useFirstPrediction($input) {
         // predictions is null both when the API fails AND when nothing matches
         // (ZERO_RESULTS); only the former means Google Places is unavailable.
         if (!predictions || predictions.length === 0) {
-          if (status !== "ZERO_RESULTS") {
+          if (status && status !== "ZERO_RESULTS") {
             storeRawAddressAndRedirect(value);
           }
           return;
