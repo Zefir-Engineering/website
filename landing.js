@@ -44,9 +44,9 @@ function displayError() {
   }
 }
 
-// Degraded mode: when Google Places can't resolve the address (script blocked,
-// API failure, no prediction), we still send the seller to the lead form with
-// their raw input so its manual fallback form can take over, prefilled.
+// Degraded mode: when Google Places can't resolve the address,
+// we still send the seller to the SLF with their raw input
+// so its manual fallback form can take over, prefilled.
 function storeRawAddressAndRedirect(value) {
   document.cookie = "raw_address=" + encodeURIComponent(value) + ";path=/";
   window.location.pathname = "/offre/demande/v2";
@@ -61,41 +61,31 @@ function useFirstPrediction($input) {
   let service;
   try {
     service = new google.maps.places.AutocompleteService();
+
+    if (!value.match(/^\d/)) {
+      displayError();
+      return;
+    }
+
+    service.getPlacePredictions(
+      { input: value, componentRestrictions: { country: "fr" } },
+      function (predictions) {
+        if (predictions.length > 0) {
+          $input.val(predictions[0].description);
+
+          const geocoder = new google.maps.Geocoder();
+          geocoder
+            .geocode({ placeId: predictions[0].place_id })
+            .then((response) => {
+              createCookieAndRedirect(response.results[0]);
+            });
+        }
+      }
+    );
   } catch (e) {
-    // Google Maps never loaded — no autocompletion possible, any non-empty
-    // input is worth carrying over.
     storeRawAddressAndRedirect(value);
     return;
   }
-
-  // Google is up: keep requiring a leading street number before querying
-  if (!value.match(/^\d/)) {
-    displayError();
-    return;
-  }
-
-  service.getPlacePredictions(
-    { input: value, componentRestrictions: { country: "fr" } },
-    function (predictions) {
-      // predictions is null on API failures (auth, quota, network)
-      if (!predictions || predictions.length === 0) {
-        storeRawAddressAndRedirect(value);
-        return;
-      }
-
-      $input.val(predictions[0].description);
-
-      const geocoder = new google.maps.Geocoder();
-      geocoder
-        .geocode({ placeId: predictions[0].place_id })
-        .then((response) => {
-          createCookieAndRedirect(response.results[0]);
-        })
-        .catch(() => {
-          storeRawAddressAndRedirect(value);
-        });
-    }
-  );
 }
 
 function initAutoComplete($input) {
@@ -216,8 +206,7 @@ function createCookieAndRedirect(place) {
     }
   }
 
-  // A trusted Google selection supersedes any raw address left by a previous
-  // degraded-mode submit.
+  // A trusted Google selection supersedes any raw address left by a previous degraded-mode submit.
   document.cookie = "raw_address=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT";
 
   window.location.pathname = "/offre/demande/v2";
