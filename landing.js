@@ -3,10 +3,9 @@
  * Will be called once the Google Maps API is loaded
  */
 function initGoogleMap() {
-  initAutoComplete($("#autocomplete"), $("#goingnext"));
-  initAutoComplete($("#autocomplete_2"), $("#goingnext-2"));
-  initAutoComplete($("#autocomplete_3"), $("#goingnext-3"));
-  storeDataForProductPitchABTesting();
+  initAutoComplete($("#autocomplete"));
+  initAutoComplete($("#autocomplete_2"));
+  initAutoComplete($("#autocomplete_3"));
 }
 
 /**
@@ -14,16 +13,9 @@ function initGoogleMap() {
  * Will be called once the Google Maps API is loaded
  */
 function initGoogleMapV2() {
-  $(".seller-lead-form-cta").each(function( index ) {
-    const $this = $(this);
-
-    initAutoComplete(
-      $this.find(".seller-lead-form-cta-input"),
-      $this.find(".seller-lead-form-cta-button")
-    );
+  $(".seller-lead-form-cta").each(function () {
+    initAutoComplete($(this).find(".seller-lead-form-cta-input"));
   });
-
-  storeDataForProductPitchABTesting();
 }
 
 // used by the marketing team for analytics and AB testing, to track which page,
@@ -52,36 +44,65 @@ function displayError() {
   }
 }
 
+// Degraded mode: when Google Places can't resolve the address (script blocked,
+// API failure, no prediction), we still send the seller to the lead form with
+// their raw input so its manual fallback form can take over, prefilled.
+function storeRawAddressAndRedirect(value) {
+  document.cookie = "raw_address=" + encodeURIComponent(value) + ";path=/";
+  window.location.pathname = "/offre/demande/v2";
+}
+
 function useFirstPrediction($input) {
   const value = $input.val();
   if (value === "") {
     return;
   }
 
+  let service;
+  try {
+    service = new google.maps.places.AutocompleteService();
+  } catch (e) {
+    // Google Maps never loaded — no autocompletion possible, any non-empty
+    // input is worth carrying over.
+    storeRawAddressAndRedirect(value);
+    return;
+  }
+
+  // Google is up: keep requiring a leading street number before querying
   if (!value.match(/^\d/)) {
     displayError();
     return;
   }
 
-  const service = new google.maps.places.AutocompleteService();
   service.getPlacePredictions(
     { input: value, componentRestrictions: { country: "fr" } },
     function (predictions) {
-      if (predictions.length > 0) {
-        $input.val(predictions[0].description);
-
-        const geocoder = new google.maps.Geocoder();
-        geocoder
-          .geocode({ placeId: predictions[0].place_id })
-          .then((response) => {
-            createCookieAndRedirect(response.results[0]);
-          });
+      // predictions is null on API failures (auth, quota, network)
+      if (!predictions || predictions.length === 0) {
+        storeRawAddressAndRedirect(value);
+        return;
       }
+
+      $input.val(predictions[0].description);
+
+      const geocoder = new google.maps.Geocoder();
+      geocoder
+        .geocode({ placeId: predictions[0].place_id })
+        .then((response) => {
+          createCookieAndRedirect(response.results[0]);
+        })
+        .catch(() => {
+          storeRawAddressAndRedirect(value);
+        });
     }
   );
 }
 
-function initAutoComplete($input, $button) {
+function initAutoComplete($input) {
+  if (!$input.length) {
+    return;
+  }
+
   // Create the autocomplete object, restricting the search predictions to
   // adresses and France.
   // Address must start with a number to start Autocomplete
@@ -110,6 +131,12 @@ function initAutoComplete($input, $button) {
       displayError();
     }
   });
+}
+
+function bindSubmit($input, $button) {
+  if (!$input.length || !$button.length) {
+    return;
+  }
 
   $button.on("click", function () {
     useFirstPrediction($input);
@@ -123,6 +150,26 @@ function initAutoComplete($input, $button) {
     }
   });
 }
+
+// Submit handlers are bound as soon as the DOM is ready — NOT from the Google
+// Maps `callback=` — so the CTA keeps working when the Google script fails to
+// load and useFirstPrediction can degrade to the raw-address redirect.
+$(function () {
+  bindSubmit($("#autocomplete"), $("#goingnext"));
+  bindSubmit($("#autocomplete_2"), $("#goingnext-2"));
+  bindSubmit($("#autocomplete_3"), $("#goingnext-3"));
+
+  $(".seller-lead-form-cta").each(function () {
+    const $this = $(this);
+
+    bindSubmit(
+      $this.find(".seller-lead-form-cta-input"),
+      $this.find(".seller-lead-form-cta-button")
+    );
+  });
+
+  storeDataForProductPitchABTesting();
+});
 
 var componentForm = {
   street_number: "short_name",
@@ -168,6 +215,10 @@ function createCookieAndRedirect(place) {
       }
     }
   }
+
+  // A trusted Google selection supersedes any raw address left by a previous
+  // degraded-mode submit.
+  document.cookie = "raw_address=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT";
 
   window.location.pathname = "/offre/demande/v2";
 }
