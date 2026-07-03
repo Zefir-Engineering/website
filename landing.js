@@ -58,9 +58,8 @@ function useFirstPrediction($input) {
     return;
   }
 
-  let service;
   try {
-    service = new google.maps.places.AutocompleteService();
+    const service = new google.maps.places.AutocompleteService();
 
     if (!value.match(/^\d/)) {
       displayError();
