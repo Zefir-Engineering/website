@@ -68,17 +68,24 @@ function useFirstPrediction($input) {
 
     service.getPlacePredictions(
       { input: value, componentRestrictions: { country: "fr" } },
-      function (predictions) {
-        if (predictions.length > 0) {
-          $input.val(predictions[0].description);
-
-          const geocoder = new google.maps.Geocoder();
-          geocoder
-            .geocode({ placeId: predictions[0].place_id })
-            .then((response) => {
-              createCookieAndRedirect(response.results[0]);
-            });
+      function (predictions, status) {
+        // predictions is null both when the API fails AND when nothing matches
+        // (ZERO_RESULTS); only the former means Google Places is unavailable.
+        if (!predictions || predictions.length === 0) {
+          if (status !== "ZERO_RESULTS") {
+            storeRawAddressAndRedirect(value);
+          }
+          return;
         }
+
+        $input.val(predictions[0].description);
+
+        const geocoder = new google.maps.Geocoder();
+        geocoder
+          .geocode({ placeId: predictions[0].place_id })
+          .then((response) => {
+            createCookieAndRedirect(response.results[0]);
+          });
       }
     );
   } catch (e) {
