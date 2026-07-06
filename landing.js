@@ -47,7 +47,12 @@ function displayError() {
 // Degraded mode: when Google Places can't resolve the address,
 // we still send the seller to the SLF with their raw input
 // so its manual fallback form can take over, prefilled.
+// Structured cookies left by an earlier Google selection are expired,
+// otherwise the SLF would prefer them over the fresher raw input.
 function storeRawAddressAndRedirect(value) {
+  Object.keys(componentForm).forEach(function (name) {
+    document.cookie = name + "=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  });
   document.cookie = "raw_address=" + encodeURIComponent(value) + ";path=/";
   window.location.pathname = "/offre/demande/v2";
 }
