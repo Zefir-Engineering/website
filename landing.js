@@ -1,14 +1,6 @@
 /**
  * Called once the Google Maps API is loaded, via the `callback=` param of the
  * script tag embedded in the Webflow pages.
- *
- * The pages reference it under three different names: `initGoogleMap`
- * (pre-2025 pages, id-based markup), `initGoogleMapV2` (2025 pages,
- * class-based markup) and `initAutocomplete` (legacy paris-v2/v3 pages).
- * Some pages point to the callback that doesn't match their markup, so a
- * single init handles every known markup regardless of the name used;
- * initAutoComplete no-ops on inputs that aren't on the page, and only one
- * callback ever fires per page so nothing is initialized twice.
  */
 function initGoogleMapAll() {
   initAutoComplete($("#autocomplete"));
@@ -20,9 +12,9 @@ function initGoogleMapAll() {
   });
 }
 
-window.initGoogleMap = initGoogleMapAll;
-window.initGoogleMapV2 = initGoogleMapAll;
-window.initAutocomplete = initGoogleMapAll;
+window.initGoogleMap = initGoogleMapAll; // pre-2025 pages, id-based markup
+window.initGoogleMapV2 = initGoogleMapAll; // 2025 pages, class-based markup
+window.initAutocomplete = initGoogleMapAll; // legacy paris-v2/v3 pages
 
 // used by the marketing team for analytics and AB testing, to track which page,
 // ad or marketing pitch was presented to the seller initially
