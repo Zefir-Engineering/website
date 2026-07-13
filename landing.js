@@ -1,22 +1,20 @@
 /**
- * Used by our website created before 2025
- * Will be called once the Google Maps API is loaded
+ * Called once the Google Maps API is loaded, via the `callback=` param of the
+ * script tag embedded in the Webflow pages.
  */
-function initGoogleMap() {
+function initGoogleMapAll() {
   initAutoComplete($("#autocomplete"));
   initAutoComplete($("#autocomplete_2"));
   initAutoComplete($("#autocomplete_3"));
-}
 
-/**
- * Used by our website created in 2025
- * Will be called once the Google Maps API is loaded
- */
-function initGoogleMapV2() {
   $(".seller-lead-form-cta").each(function () {
     initAutoComplete($(this).find(".seller-lead-form-cta-input"));
   });
 }
+
+window.initGoogleMap = initGoogleMapAll; // pre-2025 pages, id-based markup
+window.initGoogleMapV2 = initGoogleMapAll; // 2025 pages, class-based markup
+window.initAutocomplete = initGoogleMapAll; // legacy paris-v2/v3 pages
 
 // used by the marketing team for analytics and AB testing, to track which page,
 // ad or marketing pitch was presented to the seller initially
@@ -90,6 +88,10 @@ function useFirstPrediction($input) {
           .geocode({ placeId: predictions[0].place_id })
           .then((response) => {
             createCookieAndRedirect(response.results[0]);
+          })
+          .catch(function () {
+            // Geocoding can be down while Places is up: degrade the same way.
+            storeRawAddressAndRedirect(value);
           });
       }
     );
