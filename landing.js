@@ -1,22 +1,28 @@
 /**
- * Used by our website created before 2025
- * Will be called once the Google Maps API is loaded
+ * Called once the Google Maps API is loaded, via the `callback=` param of the
+ * script tag embedded in the Webflow pages.
+ *
+ * The pages reference it under three different names: `initGoogleMap`
+ * (pre-2025 pages, id-based markup), `initGoogleMapV2` (2025 pages,
+ * class-based markup) and `initAutocomplete` (legacy paris-v2/v3 pages).
+ * Some pages point to the callback that doesn't match their markup, so a
+ * single init handles every known markup regardless of the name used;
+ * initAutoComplete no-ops on inputs that aren't on the page, and only one
+ * callback ever fires per page so nothing is initialized twice.
  */
-function initGoogleMap() {
+function initGoogleMapAll() {
   initAutoComplete($("#autocomplete"));
   initAutoComplete($("#autocomplete_2"));
   initAutoComplete($("#autocomplete_3"));
-}
 
-/**
- * Used by our website created in 2025
- * Will be called once the Google Maps API is loaded
- */
-function initGoogleMapV2() {
   $(".seller-lead-form-cta").each(function () {
     initAutoComplete($(this).find(".seller-lead-form-cta-input"));
   });
 }
+
+window.initGoogleMap = initGoogleMapAll;
+window.initGoogleMapV2 = initGoogleMapAll;
+window.initAutocomplete = initGoogleMapAll;
 
 // used by the marketing team for analytics and AB testing, to track which page,
 // ad or marketing pitch was presented to the seller initially
@@ -90,6 +96,10 @@ function useFirstPrediction($input) {
           .geocode({ placeId: predictions[0].place_id })
           .then((response) => {
             createCookieAndRedirect(response.results[0]);
+          })
+          .catch(function () {
+            // Geocoding can be down while Places is up: degrade the same way.
+            storeRawAddressAndRedirect(value);
           });
       }
     );
