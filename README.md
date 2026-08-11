@@ -17,3 +17,11 @@ We should **always** use the `latest` release on the HTML pages. For ex.:
 
 If you want to purge the cache on a specific file on JSDeliver, instead of going to the subdomain `cdn` you should go on the following one: `purge`.
 Here's an example for `landing.js`: https://purge.jsdelivr.net/gh/zefirfrance/website@main/landing.js
+
+## Tests
+
+```bash
+node --test
+```
+
+No install step: the tests load the real scripts against a fake DOM using only Node built-ins.
