@@ -1,4 +1,13 @@
 
+## Tests
+
+```bash
+node --test
+```
+
+No install step: the tests load the real scripts against a fake DOM using only Node built-ins.
+They cover the tracking parameters carried from a Webflow page to the seller lead form.
+
 ## Import JS scripts in Webflow
 
 Please use 

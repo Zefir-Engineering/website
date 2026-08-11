@@ -42,6 +42,42 @@ function displayError() {
   }
 }
 
+const SELLER_LEAD_FORM_PATH = "/offre/demande/v2";
+const LANDING_PAGE_PARAM = "landing_page";
+
+function currentPageSlug() {
+  return window.location.pathname.replace(/^\/+|\/+$/g, "") || "index";
+}
+
+/**
+ * Sends the seller to the SLF, carrying the parameters they arrived with plus
+ * the page they are converting from.
+ *
+ * Assigning to location.pathname keeps the query string but can never add
+ * landing_page, so the form had no way of knowing which page sent the lead
+ * unless the campaign happened to spell it out in its UTMs.
+ *
+ * Nothing here overwrites a parameter that is already set: the campaign owns
+ * its UTMs, and landing_page is first-touch — a visitor who arrives on an LP
+ * and wanders the site stays attributed to the LP they landed on.
+ */
+function redirectToSellerLeadForm() {
+  const url = new URL(SELLER_LEAD_FORM_PATH, window.location.origin);
+
+  new URLSearchParams(window.location.search).forEach(function (value, key) {
+    url.searchParams.set(key, value);
+  });
+
+  if (!url.searchParams.has(LANDING_PAGE_PARAM)) {
+    url.searchParams.set(LANDING_PAGE_PARAM, currentPageSlug());
+  }
+
+  window.location.href = url.toString();
+}
+
+// seller_form_redirect.js reuses it so the hand-off is built in one place.
+window.zefirRedirectToSellerLeadForm = redirectToSellerLeadForm;
+
 // Degraded mode: when Google Places can't resolve the address,
 // we still send the seller to the SLF with their raw input
 // so its manual fallback form can take over, prefilled.
@@ -52,7 +88,7 @@ function storeRawAddressAndRedirect(value) {
     document.cookie = name + "=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT";
   });
   document.cookie = "raw_address=" + encodeURIComponent(value) + ";path=/";
-  window.location.pathname = "/offre/demande/v2";
+  redirectToSellerLeadForm();
 }
 
 function useFirstPrediction($input) {
@@ -222,5 +258,5 @@ function createCookieAndRedirect(place) {
   // A trusted Google selection supersedes any raw address left by a previous degraded-mode submit.
   document.cookie = "raw_address=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT";
 
-  window.location.pathname = "/offre/demande/v2";
+  redirectToSellerLeadForm();
 }
